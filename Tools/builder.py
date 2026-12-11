@@ -801,7 +801,7 @@ class Builder:
 
 # What the editor and the Windows game program don't compile: the other platforms' code. A change there
 # leaves them as they are.
-NOT_IN_EDITOR = {'Dolphin', 'GX', 'C3D', '3DS', 'Android', 'Linux'}
+NOT_IN_EDITOR = {'Dolphin', 'GX', 'C3D', '3DS', 'Android', 'Linux', 'Switch', 'GL'}
 
 
 def newest_source(folders, skip=()):

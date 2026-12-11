@@ -9,8 +9,10 @@ ifeq ($(strip $(DEVKITPRO)),)
 $(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>devkitPro")
 endif
 
-# (this file's folder: the outer make reads it as Makefile_TEMP from here, the inner by its full path)
-OCT_STANDALONE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+# (this file, and its folder: the editor's build runs it as a copy, Makefile_TEMP, with the game's title put in --
+# the inner make reads that same copy)
+OCT_THIS_MAKEFILE := $(abspath $(lastword $(MAKEFILE_LIST)))
+OCT_STANDALONE_DIR := $(dir $(OCT_THIS_MAKEFILE))
 
 TOPDIR ?= $(CURDIR)
 include $(DEVKITPRO)/libnx/switch_rules
@@ -108,7 +110,7 @@ all: $(BUILD)
 $(BUILD): MakeEngine OutputDir
 	@[ -d $@ ] || mkdir -p $@
 	@[ -d $(ROMFS) ] || mkdir -p $(ROMFS)
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(OCT_STANDALONE_DIR)Makefile_Switch
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(OCT_THIS_MAKEFILE)
 
 OutputDir:
 	@[ -d $(OUTPUT_DIR) ] || mkdir -p $(OUTPUT_DIR)

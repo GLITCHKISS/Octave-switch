@@ -2315,6 +2315,9 @@ static void DrawPackageMenu()
 #endif
     if (ImGui::MenuItem("GameCube (SD/DVD)"))
         am->BuildData(Platform::GameCube, false);
+    // The Switch (homebrew): an .nro, the game's data in its RomFS (devkitA64 and libnx installed)
+    if (ImGui::MenuItem("Switch (.nro)"))
+        am->BuildData(Platform::Switch, false);
 
     //    ImGui::EndPopup();
     //}

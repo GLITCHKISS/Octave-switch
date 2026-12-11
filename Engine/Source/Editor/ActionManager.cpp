@@ -488,7 +488,8 @@ void ActionManager::BuildData(Platform platform, bool embedded)
     bool standalone = engineState->mStandalone;
     const std::string& projectDir = engineState->mProjectDirectory;
     const std::string& projectName = engineState->mProjectName;
-    bool useRomfs = (platform == Platform::N3DS) && embedded;
+    // (the Switch: always -- its .nro carries the game's data in its RomFS)
+    bool useRomfs = ((platform == Platform::N3DS) && embedded) || (platform == Platform::Switch);
 
     // A code-only project that carries its own game code (Source/ + Makefile_GCN) is
     // compiled from its own folder, even when packaging from the prebuilt editor, instead
@@ -836,6 +837,7 @@ void ActionManager::BuildData(Platform platform, bool embedded)
             case Platform::GameCube: makefilePath += "GCN"; break;
             case Platform::Wii: makefilePath += "Wii"; break;
             case Platform::N3DS: makefilePath += "3DS"; break;
+            case Platform::Switch: makefilePath += "Switch"; break;
             default: OCT_ASSERT(0); break;
             }
 
@@ -863,6 +865,12 @@ void ActionManager::BuildData(Platform platform, bool embedded)
 
             // This is fragile, but we're going to modify the temp makefile to compile
             // the way we need to for a given platform.
+            if (platform == Platform::Switch)
+            {
+                // (the .nacp's title: the homebrew menu shows it)
+                ReplaceStringInFile(tmpMakefile, "OctaveApp", projectName);
+            }
+
             if (platform == Platform::N3DS)
             {
                 ReplaceStringInFile(tmpMakefile, "OctaveApp", projectName);
@@ -938,6 +946,7 @@ void ActionManager::BuildData(Platform platform, bool embedded)
     case Platform::GameCube: exeSrc += "GCN/"; break;
     case Platform::Wii: exeSrc += "Wii/"; break;
     case Platform::N3DS: exeSrc += "3DS/"; break;
+    case Platform::Switch: exeSrc += "Switch/"; break;
     default: OCT_ASSERT(0); break;
     }
 
@@ -954,6 +963,7 @@ void ActionManager::BuildData(Platform platform, bool embedded)
     case Platform::GameCube: extension = ".dol"; break;
     case Platform::Wii: extension = ".dol"; break;
     case Platform::N3DS: extension = ".3dsx"; break;
+    case Platform::Switch: extension = ".nro"; break;
     default: OCT_ASSERT(0); break;
     }
 
