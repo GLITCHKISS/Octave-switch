@@ -228,6 +228,7 @@ struct StaticMeshCompResource
     void* mColorVertexData = nullptr;
 #elif API_GL
     uint32_t mColorVertexBuffer = 0;     // (instance colours: one RGBA8 per vertex)
+    uint32_t mNumColors = 0;
 #endif
 };
 
@@ -248,8 +249,8 @@ struct SkeletalMeshCompResource
 #elif API_C3D
     DoubleBuffer mVertexData;
 #elif API_GL
-    uint32_t mVertexBuffer = 0;          // (CPU-skinned vertices, rewritten as they change)
-    uint32_t mNumVertices = 0;
+    uint32_t mVertexBuffer = 0;          // (CPU-skinned vertices, whole Vertex, rewritten as they change)
+    uint32_t mNumVertices = 0;           // (vertices it holds: 0 until the first skinned array is in)
 #endif
 };
 
@@ -261,7 +262,8 @@ struct TextMeshCompResource
     DoubleBuffer mVertexData;
 #elif API_GL
     uint32_t mVertexBuffer = 0;
-    uint32_t mNumVertices = 0;
+    uint32_t mNumVertices = 0;           // (vertices it holds; the visible characters' are drawn)
+    uint32_t mCapacity = 0;              // (vertices it has room for)
 #endif
 };
 
@@ -272,7 +274,7 @@ struct QuadResource
 #elif API_C3D
     DoubleBuffer mVertexData;
 #elif API_GL
-    uint32_t mVertexBuffer = 0;
+    // (nothing: a quad's four vertices are streamed as it's drawn -- GlUtils.cpp, GlStreamWrite)
 #endif
 };
 
@@ -284,8 +286,7 @@ struct PolyResource
 #elif API_C3D
     DoubleBuffer mVertexData;
 #elif API_GL
-    uint32_t mVertexBuffer = 0;
-    uint32_t mNumVerts = 0;
+    // (nothing: its vertices are streamed as it's drawn)
 #endif
 };
 
@@ -298,8 +299,7 @@ struct TextResource
     DoubleBuffer mVertexData;
     uint32_t mNumBufferCharsAllocated = 0;
 #elif API_GL
-    uint32_t mVertexBuffer = 0;
-    uint32_t mNumBufferCharsAllocated = 0;
+    // (nothing: its vertices are streamed as it's drawn)
 #endif
 };
 
@@ -314,9 +314,6 @@ struct ParticleCompResource
     DoubleBuffer mIndexData;
     uint32_t mNumVerticesAllocated = 0;
 #elif API_GL
-    uint32_t mVertexBuffer = 0;
-    uint32_t mIndexBuffer = 0;
-    uint32_t mNumVerticesAllocated = 0;
-    uint32_t mNumIndices = 0;
+    // (nothing: its vertices are streamed as it's drawn, with the shared quad index buffer)
 #endif
 };
