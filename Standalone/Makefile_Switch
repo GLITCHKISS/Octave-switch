@@ -1,0 +1,140 @@
+#---------------------------------------------------------------------------------
+# An Octave game for the Nintendo Switch (homebrew: libnx, devkitA64), as an .nro: the engine library
+# (Engine/Makefile_Switch, built first), the game's own sources (Source, Generated) and its cooked assets and
+# scripts in the .nro's RomFS (Intermediate/Romfs, filled by the editor's build: ActionManager.cpp).
+#---------------------------------------------------------------------------------
+.SUFFIXES:
+
+ifeq ($(strip $(DEVKITPRO)),)
+$(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>devkitPro")
+endif
+
+# (this file's folder: the outer make reads it as Makefile_TEMP from here, the inner by its full path)
+OCT_STANDALONE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+
+TOPDIR ?= $(CURDIR)
+include $(DEVKITPRO)/libnx/switch_rules
+
+# Parts of the engine a game leaves out, from the environment (OCT_NETWORK=0 and so on): Engine/OctFeatures.mk gives
+# OCT_VARIANT, the folder of the engine library built that way, and OCT_DEFINES for the compiler.
+include $(OCT_STANDALONE_DIR)../Engine/OctFeatures.mk
+
+#---------------------------------------------------------------------------------
+# TARGET is the name of the output (the editor's build renames the .nro to the project's name)
+# ROMFS is the game's data: its cooked assets, scripts and Config.ini
+# APP_TITLE / APP_AUTHOR / APP_VERSION go in the .nacp (the homebrew menu shows them); OctaveApp is replaced by the
+# project's name by the editor's build
+#---------------------------------------------------------------------------------
+TARGET		:=	Octave
+BUILD		:=	Intermediate/Switch
+SOURCES		:=	Source \
+				Generated
+INCLUDES	:=	../Engine/Source ../Engine/Source/Engine ../External ../External/Bullet
+OUTPUT_DIR	:=	$(CURDIR)/Build/Switch
+ROMFS		:=	Intermediate/Romfs
+APP_TITLE	:=	OctaveApp
+APP_AUTHOR	:=	Octave
+
+#---------------------------------------------------------------------------------
+# options for code generation
+#---------------------------------------------------------------------------------
+ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
+
+CFLAGS	:=	-g -Wall -O2 -ffunction-sections $(ARCH) -D__SWITCH__ -DPLATFORM_SWITCH=1 -DAPI_GL=1 $(OCT_DEFINES)
+CFLAGS	+=	$(INCLUDE)
+CXXFLAGS	:=	$(CFLAGS) -std=gnu++17
+
+ASFLAGS	:=	-g $(ARCH)
+LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
+
+#---------------------------------------------------------------------------------
+# libraries: the engine, Bullet, OpenGL (mesa: glad's loader, EGL, nouveau), libnx
+#---------------------------------------------------------------------------------
+LIBS	:=	-lEngine -lBullet -lglad -lEGL -lglapi -ldrm_nouveau -lnx -lm
+
+ENGINE_LIB_DIR := $(OCT_STANDALONE_DIR)../Engine/Build/Switch$(OCT_VARIANT)
+BULLET_LIB_DIR := $(OCT_STANDALONE_DIR)../External/Bullet/Build/Switch
+LIBDIRS	:=	$(PORTLIBS) $(LIBNX)
+
+#---------------------------------------------------------------------------------
+ifneq ($(notdir $(BUILD)),$(notdir $(CURDIR)))
+#---------------------------------------------------------------------------------
+
+export OUTPUT	:=	$(OUTPUT_DIR)/$(TARGET)
+export TOPDIR	:=	$(CURDIR)
+
+export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
+
+export DEPSDIR	:=	$(CURDIR)/$(BUILD)
+
+CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+
+ifeq ($(strip $(CPPFILES)),)
+	export LD	:=	$(CC)
+else
+	export LD	:=	$(CXX)
+endif
+
+export OFILES_SRC	:=	$(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
+export OFILES 	:=	$(OFILES_SRC)
+
+export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
+			$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+			-I$(CURDIR)/$(BUILD)
+
+export LIBPATHS	:=	-L$(ENGINE_LIB_DIR) -L$(BULLET_LIB_DIR) $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+
+export ENGINE_LIB := $(ENGINE_LIB_DIR)/libEngine.a
+
+ifeq ($(strip $(ICON)),)
+	icons := $(wildcard *.jpg)
+	ifneq (,$(findstring icon.jpg,$(icons)))
+		export APP_ICON := $(TOPDIR)/icon.jpg
+	endif
+else
+	export APP_ICON := $(TOPDIR)/$(ICON)
+endif
+
+export NROFLAGS += --icon=$(APP_ICON)
+export NROFLAGS += --nacp=$(OUTPUT).nacp
+export NROFLAGS += --romfsdir=$(CURDIR)/$(ROMFS)
+
+.PHONY: $(BUILD) MakeEngine OutputDir clean all
+
+all: $(BUILD)
+
+$(BUILD): MakeEngine OutputDir
+	@[ -d $@ ] || mkdir -p $@
+	@[ -d $(ROMFS) ] || mkdir -p $(ROMFS)
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(OCT_STANDALONE_DIR)Makefile_Switch
+
+OutputDir:
+	@[ -d $(OUTPUT_DIR) ] || mkdir -p $(OUTPUT_DIR)
+
+MakeEngine:
+	@$(MAKE) --no-print-directory -C $(OCT_STANDALONE_DIR)../Engine -f $(OCT_STANDALONE_DIR)../Engine/Makefile_Switch
+
+clean:
+	@echo clean ...
+	@rm -fr $(BUILD) $(OUTPUT).nro $(OUTPUT).nacp $(OUTPUT).elf
+
+#---------------------------------------------------------------------------------
+else
+#---------------------------------------------------------------------------------
+.PHONY:	all
+
+DEPENDS	:=	$(OFILES:.o=.d)
+
+all	:	$(OUTPUT).nro
+
+$(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp
+
+$(OUTPUT).elf	:	$(OFILES) $(ENGINE_LIB)
+
+-include $(DEPENDS)
+
+#---------------------------------------------------------------------------------
+endif
+#---------------------------------------------------------------------------------

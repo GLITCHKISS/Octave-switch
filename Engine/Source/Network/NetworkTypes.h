@@ -18,6 +18,10 @@
 #include <sys/ioctl.h>
 #elif PLATFORM_DOLPHIN
 #include <network.h>
+#elif PLATFORM_SWITCH
+#include <sys/socket.h>
+#include <netdb.h>
+#include <sys/ioctl.h>
 #elif PLATFORM_ANDROID
 #include <sys/socket.h>
 #include <netdb.h>
@@ -33,6 +37,8 @@
 #elif PLATFORM_3DS
     typedef int32_t SocketHandle;
 #elif PLATFORM_DOLPHIN
+    typedef int32_t SocketHandle;
+#elif PLATFORM_SWITCH
     typedef int32_t SocketHandle;
 #endif
 

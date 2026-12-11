@@ -34,13 +34,19 @@
 #include <dirent.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#elif PLATFORM_SWITCH
+#include <dirent.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <pthread.h>
 #endif
 
 #if PLATFORM_WINDOWS
 typedef HANDLE ThreadObject;
 typedef HANDLE MutexObject;
 typedef DWORD ThreadFuncRet;
-#elif (PLATFORM_LINUX || PLATFORM_ANDROID)
+#elif (PLATFORM_LINUX || PLATFORM_ANDROID || PLATFORM_SWITCH)
 typedef pthread_t ThreadObject;
 typedef pthread_mutex_t MutexObject;
 typedef void* ThreadFuncRet;
@@ -88,6 +94,8 @@ struct DirEntry
     void* mIsoEnum = nullptr;   // ISO FST directory enumeration state (nullptr = FAT)
 #elif PLATFORM_3DS
     DIR* mDir = nullptr;
+#elif PLATFORM_SWITCH
+    DIR* mDir = nullptr;
 #endif
 };
 
@@ -133,6 +141,14 @@ struct SystemState
     PrintConsole mPrintConsole = {};
     float mSlider = 0.0f;
     bool mNew3DS = false;
+#elif PLATFORM_SWITCH
+    // (OpenGL's display, surface and context: EGL's, made in GFX_Initialize -- void* here, so this header needn't pull
+    // EGL in everywhere)
+    void* mEglDisplay = nullptr;
+    void* mEglSurface = nullptr;
+    void* mEglContext = nullptr;
+    bool mDocked = true;
+    bool mRomfsMounted = false;
 #endif
 };
 

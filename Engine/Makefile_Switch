@@ -1,0 +1,182 @@
+#---------------------------------------------------------------------------------
+# Clear the implicit built in rules
+#---------------------------------------------------------------------------------
+.SUFFIXES:
+.SECONDARY:
+#---------------------------------------------------------------------------------
+ifeq ($(strip $(DEVKITPRO)),)
+$(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>devkitPro")
+endif
+
+# Nintendo Switch homebrew (libnx, devkitA64). Graphics through OpenGL (mesa's nouveau driver, as libnx's own GL
+# examples): Source/Graphics/GL.
+include $(DEVKITPRO)/libnx/switch_rules
+
+#---------------------------------------------------------------------------------
+# TARGET is the name of the output
+# BUILD is the directory where object files & intermediate files will be placed
+# SOURCES is a list of directories containing source code
+# INCLUDES is a list of directories containing extra header files
+#---------------------------------------------------------------------------------
+TARGET		:=	$(notdir $(CURDIR))
+# Parts of Octave a game can leave out (Source/Engine/EngineFeatures.h; the
+# list and the library's folder name are in OctFeatures.mk): OCT_PHYSICS=0
+# and so on, from the game's makefile. A library built with any off has
+# folders of its own (Build/Switch_nophysics...), beside the whole one, so games
+# built either way share this checkout.
+include $(dir $(firstword $(MAKEFILE_LIST)))OctFeatures.mk
+BUILD		:=	Intermediate/Switch$(OCT_VARIANT)
+SOURCES		:=	Source \
+				Source/Engine \
+				Source/Engine/Nodes \
+				Source/Engine/Nodes/3D \
+				Source/Engine/Nodes/Widgets \
+				Source/Engine/Assets \
+				Source/System \
+				Source/System/Switch \
+				Source/Graphics \
+				Source/Graphics/GL \
+				Source/Input \
+				Source/Input/Switch \
+				Source/Audio \
+				Source/Audio/Switch \
+				Source/Network \
+				Source/Network/Switch \
+				Source/LuaBindings \
+				../External/Lua \
+				../External/Vorbis \
+				../External/recast/Recast/Source/ \
+				../External/recast/Detour/Source/ \
+# Without Lua (OCT_LUA=0) neither the VM nor the bindings are built: the
+# engine keeps only its headers, for the types.
+ifeq ($(OCT_LUA),0)
+SOURCES		:=	$(filter-out Source/LuaBindings ../External/Lua,$(SOURCES))
+endif
+#DATA		:=	data
+#TEXTURES	:=	textures
+INCLUDES	:=	Source Source/Engine ../External ../External/Bullet ../External/Vorbis ../External/recast/Recast/Include ../External/recast/Detour/Include
+OUTPUT_DIR	:=	$(CURDIR)/Build/Switch$(OCT_VARIANT)
+BULLET_DIR	:=	$(CURDIR)/../External/Bullet
+
+#---------------------------------------------------------------------------------
+# options for code generation
+#---------------------------------------------------------------------------------
+
+# Each function and variable in a section of its own, so a game linking with
+# --gc-sections leaves out what it never uses.
+ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
+
+CFLAGS	= -g -O2 -Wall -ffunction-sections -fdata-sections $(ARCH) $(INCLUDE) -D__SWITCH__ -DPLATFORM_SWITCH=1 -DAPI_GL=1 \
+			$(OCT_DEFINES)
+CXXFLAGS	=	$(CFLAGS) -std=gnu++17
+
+LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $@).map
+
+#---------------------------------------------------------------------------------
+# any extra libraries we wish to link with the project
+#---------------------------------------------------------------------------------
+LIBS	:=	-lglad -lEGL -lglapi -ldrm_nouveau -lnx -lm
+
+#---------------------------------------------------------------------------------
+# list of directories containing libraries, this must be the top level containing
+# include and lib
+#---------------------------------------------------------------------------------
+LIBDIRS	:=	$(PORTLIBS) $(LIBNX)
+
+#---------------------------------------------------------------------------------
+# no real need to edit anything past this point unless you need to add additional
+# rules for different file extensions
+#---------------------------------------------------------------------------------
+ifneq ($(notdir $(BUILD)),$(notdir $(CURDIR)))
+#---------------------------------------------------------------------------------
+
+export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
+					$(foreach dir,$(DATA),$(CURDIR)/$(dir)) \
+					$(foreach dir,$(TEXTURES),$(CURDIR)/$(dir))
+
+export DEPSDIR	:=	$(CURDIR)/$(BUILD)
+
+#---------------------------------------------------------------------------------
+# automatically build a list of object files for our project
+#---------------------------------------------------------------------------------
+CFILES			:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+sFILES			:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+SFILES			:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.S)))
+BINFILES		:=	$(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
+SCFFILES		:=	$(foreach dir,$(TEXTURES),$(notdir $(wildcard $(dir)/*.scf)))
+TPLFILES		:=	$(SCFFILES:.scf=.tpl)
+BULLET_OFILES	:=	$(wildcard $(BULLET_DIR)/Intermediate/Switch/*.o)
+
+#---------------------------------------------------------------------------------
+# use CXX for linking C++ projects, CC for standard C
+#---------------------------------------------------------------------------------
+ifeq ($(strip $(CPPFILES)),)
+	export LD	:=	$(CC)
+else
+	export LD	:=	$(CXX)
+endif
+
+export OFILES_BIN	:=	$(addsuffix .o,$(BINFILES)) $(addsuffix .o,$(TPLFILES))
+export OFILES_SOURCES := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(sFILES:.s=.o) $(SFILES:.S=.o)
+export OFILES := $(OFILES_BIN) $(OFILES_SOURCES)
+export OFILES_EXTRA := $(BULLET_OFILES)
+
+export HFILES := $(addsuffix .h,$(subst .,_,$(BINFILES))) $(addsuffix .h,$(subst .,_,$(TPLFILES)))
+
+#---------------------------------------------------------------------------------
+# build a list of include paths
+#---------------------------------------------------------------------------------
+export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
+					$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+					-I$(CURDIR)/$(BUILD)
+
+#---------------------------------------------------------------------------------
+# build a list of library paths
+#---------------------------------------------------------------------------------
+export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+
+export OUTPUT	:=	$(OUTPUT_DIR)/lib$(TARGET).a
+.PHONY: $(BUILD) clean
+
+#---------------------------------------------------------------------------------
+all: $(BUILD)
+
+OutputDir:
+	[ -d $(OUTPUT_DIR) ] || mkdir -p $(OUTPUT_DIR)
+
+MakeBullet:
+	@$(MAKE) --no-print-directory -C $(BULLET_DIR) -f $(BULLET_DIR)/Makefile_Switch
+
+$(BUILD): MakeBullet OutputDir
+	@[ -d $@ ] || mkdir -p $@
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile_Switch
+
+#---------------------------------------------------------------------------------
+clean:
+	@echo clean ...
+	@rm -fr $(BUILD) $(OUTPUT_DIR)
+
+#---------------------------------------------------------------------------------
+else
+
+#---------------------------------------------------------------------------------
+# main targets
+#---------------------------------------------------------------------------------
+$(OUTPUT): $(OFILES) $(OFILES_EXTRA)
+
+$(OFILES_EXTRA):
+
+$(OFILES_SOURCES) : $(HFILES)
+
+#---------------------------------------------------------------------------------
+%.txt.o	%_txt.h :	%.txt
+#---------------------------------------------------------------------------------
+	@echo $(notdir $<)
+	@$(bin2o)
+
+-include $(DEPSDIR)/*.d
+
+#---------------------------------------------------------------------------------
+endif
+#---------------------------------------------------------------------------------

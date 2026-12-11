@@ -274,6 +274,7 @@ Platform StringToPlatform(const char* str)
     if (strcmp(str, "GameCube") == 0) return Platform::GameCube;
     if (strcmp(str, "Wii") == 0) return Platform::Wii;
     if (strcmp(str, "3DS") == 0) return Platform::N3DS;
+    if (strcmp(str, "Switch") == 0) return Platform::Switch;
     return Platform::Count;  // Invalid
 }
 
@@ -1776,7 +1777,8 @@ void ReadEngineConfig(std::string path)
         if (GetPlatform() == Platform::Android ||
             GetPlatform() == Platform::GameCube ||
             GetPlatform() == Platform::Wii ||
-            GetPlatform() == Platform::N3DS)
+            GetPlatform() == Platform::N3DS ||
+            GetPlatform() == Platform::Switch)
         {
             // Use the asset registry to make loading faster. On consoles, scanning the SD card directories
             // can be extremely slow. Android used to require the asset registry, but I did add support for

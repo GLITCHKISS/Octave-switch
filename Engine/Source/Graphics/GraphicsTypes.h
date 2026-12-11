@@ -26,6 +26,8 @@ class Shader;
 extern struct GxContext gGxContext;
 #elif API_C3D
 extern struct C3dContext gC3dContext;
+#elif API_GL
+extern struct GlContext gGlContext;
 #endif
 
 struct GraphicsState
@@ -36,6 +38,8 @@ struct GraphicsState
     struct GxContext* mGxContext = &gGxContext;
 #elif API_C3D
     struct C3dContext* mC3dContext = &gC3dContext;
+#elif API_GL
+    struct GlContext* mGlContext = &gGlContext;
 #endif
 
     float mResolutionScale = 1.0f;
@@ -118,7 +122,7 @@ enum class WrapMode
     Count
 };
 
-#if API_VULKAN
+#if API_VULKAN || API_GL
 typedef uint32_t IndexType;
 #else
 typedef uint16_t IndexType;
@@ -144,6 +148,10 @@ struct TextureResource
 #elif API_C3D
     C3D_Tex mTex = {};
     void* mT3dsData = nullptr;
+#elif API_GL
+    uint32_t mTexture = 0;          // (GL names, as GLuint: this header doesn't pull OpenGL in)
+    uint32_t mTextureCb = 0;        // YUV textures: the chroma planes (mTexture the Y plane)
+    uint32_t mTextureCr = 0;
 #endif
 };
 
@@ -189,6 +197,11 @@ struct StaticMeshResource
 #elif API_C3D
     void* mVertexData = nullptr;
     void* mIndexData = nullptr;
+#elif API_GL
+    uint32_t mVertexBuffer = 0;
+    uint32_t mIndexBuffer = 0;
+    uint32_t mNumIndices = 0;
+    bool mHasColor = false;
 #endif
 };
 
@@ -200,6 +213,10 @@ struct SkeletalMeshResource
 #elif API_C3D
     void* mVertexData = nullptr;
     void* mIndexData = nullptr;
+#elif API_GL
+    uint32_t mVertexBuffer = 0;
+    uint32_t mIndexBuffer = 0;
+    uint32_t mNumIndices = 0;
 #endif
 };
 
@@ -209,6 +226,8 @@ struct StaticMeshCompResource
     Buffer* mColorVertexBuffer = nullptr;
 #elif API_C3D
     void* mColorVertexData = nullptr;
+#elif API_GL
+    uint32_t mColorVertexBuffer = 0;     // (instance colours: one RGBA8 per vertex)
 #endif
 };
 
@@ -228,6 +247,9 @@ struct SkeletalMeshCompResource
     MultiBuffer* mVertexBuffer = nullptr;
 #elif API_C3D
     DoubleBuffer mVertexData;
+#elif API_GL
+    uint32_t mVertexBuffer = 0;          // (CPU-skinned vertices, rewritten as they change)
+    uint32_t mNumVertices = 0;
 #endif
 };
 
@@ -237,6 +259,9 @@ struct TextMeshCompResource
     Buffer* mVertexBuffer = nullptr;
 #elif API_C3D
     DoubleBuffer mVertexData;
+#elif API_GL
+    uint32_t mVertexBuffer = 0;
+    uint32_t mNumVertices = 0;
 #endif
 };
 
@@ -246,6 +271,8 @@ struct QuadResource
     MultiBuffer* mVertexBuffer = nullptr;
 #elif API_C3D
     DoubleBuffer mVertexData;
+#elif API_GL
+    uint32_t mVertexBuffer = 0;
 #endif
 };
 
@@ -256,6 +283,9 @@ struct PolyResource
     uint32_t mNumVerts = 0;
 #elif API_C3D
     DoubleBuffer mVertexData;
+#elif API_GL
+    uint32_t mVertexBuffer = 0;
+    uint32_t mNumVerts = 0;
 #endif
 };
 
@@ -266,6 +296,9 @@ struct TextResource
     uint32_t mNumBufferCharsAllocated = 0;
 #elif API_C3D
     DoubleBuffer mVertexData;
+    uint32_t mNumBufferCharsAllocated = 0;
+#elif API_GL
+    uint32_t mVertexBuffer = 0;
     uint32_t mNumBufferCharsAllocated = 0;
 #endif
 };
@@ -280,5 +313,10 @@ struct ParticleCompResource
     DoubleBuffer mVertexData;
     DoubleBuffer mIndexData;
     uint32_t mNumVerticesAllocated = 0;
+#elif API_GL
+    uint32_t mVertexBuffer = 0;
+    uint32_t mIndexBuffer = 0;
+    uint32_t mNumVerticesAllocated = 0;
+    uint32_t mNumIndices = 0;
 #endif
 };

@@ -46,6 +46,8 @@ Platform GetPlatform()
     return Platform::Wii;
 #elif PLATFORM_3DS
     return Platform::N3DS;
+#elif PLATFORM_SWITCH
+    return Platform::Switch;
 #else
     return Platform::Count;
 #endif
@@ -55,7 +57,8 @@ bool IsPlatformConsole(Platform platform)
 {
     return platform == Platform::GameCube ||
         platform == Platform::Wii ||
-        platform == Platform::N3DS;
+        platform == Platform::N3DS ||
+        platform == Platform::Switch;
 }
 
 std::string StringToLower(const std::string& str)
@@ -490,6 +493,7 @@ const char* GetPlatformString(Platform platform)
     case Platform::GameCube: retString = "GameCube"; break;
     case Platform::Wii: retString = "Wii"; break;
     case Platform::N3DS: retString = "3DS"; break;
+    case Platform::Switch: retString = "Switch"; break;
     default: break;
     }
 

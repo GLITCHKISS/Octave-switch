@@ -34,6 +34,7 @@ enum class Platform : int
     GameCube,
     Wii,
     N3DS,
+    Switch,
 
     Count
 };

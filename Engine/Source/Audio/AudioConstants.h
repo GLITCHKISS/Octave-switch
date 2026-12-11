@@ -10,4 +10,6 @@
 #define AUDIO_MAX_VOICES 8
 #elif PLATFORM_3DS
 #define AUDIO_MAX_VOICES 8
+#elif PLATFORM_SWITCH
+#define AUDIO_MAX_VOICES 16
 #endif
